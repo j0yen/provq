@@ -1,19 +1,21 @@
 # provq
 
-File → session provenance query CLI.
+Ask a file which agent session wrote it, and answer it across a whole tree.
 
-The provfs LSM stamps `user.prov.session`, `user.prov.ts`, and
-`user.prov.tool` xattrs on every closed-after-write file (skipping
-`/proc`, `/tmp`, `.git`, `target`, `node_modules`). `getfattr -d <file>`
-answers "who wrote this," but `getfattr` is verbose, has no session-id
-filter, doesn't decode the `comm:` fallback gracefully, and has no
-recursive shape.
+The provfs LSM stamps three xattrs on every file closed after a write —
+`user.prov.session`, `user.prov.ts`, `user.prov.tool` — skipping `/proc`,
+`/tmp`, `.git`, `target`, and `node_modules`. The data is already on disk;
+the problem is reading it. `getfattr -d <file>` will dump the raw bytes, but
+it has no session filter, no `--since` window, no graceful decode of the
+`comm:` fallback, and no recursive shape. So "which files did my last
+`/build` session touch" is a question the data can answer and the tooling
+can't.
 
-`provq` is the polished read side: one binary, two subcommands.
+`provq` is the read side: one binary, two subcommands.
 
-- `provq show <path>` decodes the xattrs into human-readable JSON or table.
-- `provq scan <dir> --since 1h --session <id>` walks a tree and filters
-  by predicate, useful for "every file my last `/build` session touched."
+- `provq show <path>` decodes the xattrs on one file into JSON, a table, or raw bytes.
+- `provq scan <dir> --since 1h --session <id>` walks a tree and keeps only
+  the files that match the predicate.
 
 ## Install
 
@@ -37,6 +39,9 @@ session  : abababab…
 ts_iso   : 2026-05-28T10:14:06Z
 tool     : cargo
 ```
+
+`--format raw` dumps the undecoded xattr bytes when you need to debug the
+stamp itself rather than read it.
 
 Exit codes: `0` on read; `1` on missing file; `2` on file present but
 no `user.prov.*` xattrs; `3` on permission denied.
